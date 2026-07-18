@@ -1,14 +1,18 @@
+using System.Numerics;
 using ILGPU;
+using ILGPU.Algorithms;
 using ILGPU.Runtime;
 using ILGPU.Runtime.OpenCL;
-using ILGPU.Algorithms;
 using Raylib_cs;
 
 public class Simulation : IDisposable
 {
-    public const int Width = 512, Height = 512;
-    private const int WX = Width + 1, HX = Height;
-    private const int WY = Width, HY = Height + 1;
+    public const int Width = 512,
+        Height = 512;
+    private const int WX = Width + 1,
+        HX = Height;
+    private const int WY = Width,
+        HY = Height + 1;
 
     private const float G_UP = 9.81f;
     private const float G_DOWN = 3.81f;
@@ -19,7 +23,7 @@ public class Simulation : IDisposable
     private const float CAPACITY = 1.03f;
     private const float CONDUCTIVITY = 0.259f;
     private const float TBASE = 20f;
-    private const float MAX_TEMP = 500f;
+    private const float MAX_TEMP = 450f;
     private const float HEATER_TEMP = 450f;
     private const float VORTICITY = 3f;
     private const int HEATER_BLOCK_SIZE = 80;
@@ -31,15 +35,23 @@ public class Simulation : IDisposable
     private Context context;
     private Accelerator accelerator;
 
-    private MemoryBuffer1D<float, Stride1D.Dense> vx_Device, vxNext_Device, vy_Device, vyNext_Device, temp_Device;
+    private MemoryBuffer1D<float, Stride1D.Dense> vx_Device,
+        vxNext_Device,
+        vy_Device,
+        vyNext_Device,
+        temp_Device;
     private MemoryBuffer1D<byte, Stride1D.Dense> obstacles_Device;
     private MemoryBuffer1D<Color, Stride1D.Dense> colors_Device;
 
     private Action<Index1D, PressureData> pressureKernel;
-    private Action<Index1D, AdvectData> advectYKernel, advectXKernel;
-    private Action<Index1D, VortData> vortXKernel, vortYKernel;
+    private Action<Index1D, AdvectData> advectYKernel,
+        advectXKernel;
+    private Action<Index1D, VortData> vortXKernel,
+        vortYKernel;
     private Action<Index1D, HeaterData> heaterKernel;
-    private Action<Index1D, TempBoundData> tempBoundXKernel, tempBoundYKernel, tempBoundObsKernel;
+    private Action<Index1D, TempBoundData> tempBoundXKernel,
+        tempBoundYKernel,
+        tempBoundObsKernel;
     private Action<Index1D, TempData> tempKernel;
     private Action<Index1D, ConvectData> convectKernel;
     private Action<Index1D, RenderData> renderKernel;
@@ -52,28 +64,38 @@ public class Simulation : IDisposable
         context = Context.Create(builder => builder.OpenCL());
         accelerator = context.GetPreferredDevice(preferCPU: false).CreateAccelerator(context);
 
-        vx_Device =
-            accelerator.Allocate1D<float, Stride1D.Dense>(WX * HX, new Stride1D.Dense());
+        vx_Device = accelerator.Allocate1D<float, Stride1D.Dense>(WX * HX, new Stride1D.Dense());
 
-        vxNext_Device =
-            accelerator.Allocate1D<float, Stride1D.Dense>(WX * HX, new Stride1D.Dense());
+        vxNext_Device = accelerator.Allocate1D<float, Stride1D.Dense>(
+            WX * HX,
+            new Stride1D.Dense()
+        );
 
-        vy_Device =
-            accelerator.Allocate1D<float, Stride1D.Dense>(WY * HY, new Stride1D.Dense());
+        vy_Device = accelerator.Allocate1D<float, Stride1D.Dense>(WY * HY, new Stride1D.Dense());
 
-        vyNext_Device =
-            accelerator.Allocate1D<float, Stride1D.Dense>(WY * HY, new Stride1D.Dense());
+        vyNext_Device = accelerator.Allocate1D<float, Stride1D.Dense>(
+            WY * HY,
+            new Stride1D.Dense()
+        );
 
-        temp_Device =
-            accelerator.Allocate1D<float, Stride1D.Dense>(Width * Height, new Stride1D.Dense());
+        temp_Device = accelerator.Allocate1D<float, Stride1D.Dense>(
+            Width * Height,
+            new Stride1D.Dense()
+        );
 
-        obstacles_Device =
-            accelerator.Allocate1D<byte, Stride1D.Dense>(Width * Height, new Stride1D.Dense());
+        obstacles_Device = accelerator.Allocate1D<byte, Stride1D.Dense>(
+            Width * Height,
+            new Stride1D.Dense()
+        );
 
-        colors_Device =
-            accelerator.Allocate1D<Color, Stride1D.Dense>(Width * Height, new Stride1D.Dense());
+        colors_Device = accelerator.Allocate1D<Color, Stride1D.Dense>(
+            Width * Height,
+            new Stride1D.Dense()
+        );
 
-        pressureKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, PressureData>(PressureKernel);
+        pressureKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, PressureData>(
+            PressureKernel
+        );
         advectYKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, AdvectData>(AdvectYKernel);
         advectXKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, AdvectData>(AdvectXKernel);
 
@@ -82,12 +104,20 @@ public class Simulation : IDisposable
 
         heaterKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, HeaterData>(HeaterKernel);
 
-        tempBoundXKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, TempBoundData>(TempBoundXKernel);
-        tempBoundYKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, TempBoundData>(TempBoundYKernel);
-        tempBoundObsKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, TempBoundData>(TempBoundObsKernel);
+        tempBoundXKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, TempBoundData>(
+            TempBoundXKernel
+        );
+        tempBoundYKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, TempBoundData>(
+            TempBoundYKernel
+        );
+        tempBoundObsKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, TempBoundData>(
+            TempBoundObsKernel
+        );
 
         tempKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, TempData>(TempKernel);
-        convectKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, ConvectData>(ConvectKernel);
+        convectKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, ConvectData>(
+            ConvectKernel
+        );
         renderKernel = accelerator.LoadAutoGroupedStreamKernel<Index1D, RenderData>(RenderKernel);
 
         colors_Local = new Color[Width * Height];
@@ -109,6 +139,7 @@ public class Simulation : IDisposable
     }
 
     public void SetObstacle(int x, int y, byte val) => obstacles_Local[GetIX(x, y)] = val;
+
     public void UpdateObstacles() => obstacles_Device.CopyFromCPU(obstacles_Local);
 
     public void Update()
@@ -133,14 +164,14 @@ public class Simulation : IDisposable
         {
             vx = vx_Device.View,
             vy = vy_Device.View,
-            vNext = vxNext_Device.View
+            vNext = vxNext_Device.View,
         };
 
         VortData dataY = new VortData
         {
             vx = vx_Device.View,
             vy = vy_Device.View,
-            vNext = vyNext_Device.View
+            vNext = vyNext_Device.View,
         };
 
         vortYKernel(dispatchVortYLen, dataY);
@@ -162,7 +193,7 @@ public class Simulation : IDisposable
             offset = 0,
             vx = vx_Device.View,
             vy = vy_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         PressureData data2 = new PressureData
@@ -170,7 +201,7 @@ public class Simulation : IDisposable
             offset = 1,
             vx = vx_Device.View,
             vy = vy_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         for (int i = 0; i < SOLVE_ITERATIONS; i++)
@@ -192,7 +223,7 @@ public class Simulation : IDisposable
             vx = vx_Device.View,
             vy = vy_Device.View,
             vNext = vyNext_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         AdvectData dataX = new AdvectData
@@ -200,7 +231,7 @@ public class Simulation : IDisposable
             vx = vx_Device.View,
             vy = vy_Device.View,
             vNext = vxNext_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         advectYKernel(dispatchYLen, dataY);
@@ -220,7 +251,7 @@ public class Simulation : IDisposable
         {
             temp = temp_Device.View,
             offsetX = Width / 2 - HEATER_BLOCK_SIZE / 2,
-            offsetY = 10
+            offsetY = 10,
         };
 
         heaterKernel(dispatchLen, data);
@@ -241,7 +272,7 @@ public class Simulation : IDisposable
             vx = vx_Device.View,
             vy = vy_Device.View,
             temp = temp_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         TempData data2 = new TempData
@@ -250,13 +281,13 @@ public class Simulation : IDisposable
             vx = vx_Device.View,
             vy = vy_Device.View,
             temp = temp_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         TempBoundData boundData = new TempBoundData
         {
             temp = temp_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         for (int i = 0; i < SOLVE_ITERATIONS; i++)
@@ -287,7 +318,7 @@ public class Simulation : IDisposable
             offset = 0,
             vy = vy_Device.View,
             temp = temp_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         ConvectData data2 = new ConvectData
@@ -295,7 +326,7 @@ public class Simulation : IDisposable
             offset = 1,
             vy = vy_Device.View,
             temp = temp_Device.View,
-            obstacles = obstacles_Device.View
+            obstacles = obstacles_Device.View,
         };
 
         convectKernel(dispatchLen, data1);
@@ -313,7 +344,7 @@ public class Simulation : IDisposable
         {
             temp = temp_Device.View,
             obstacles = obstacles_Device.View,
-            colors = colors_Device.View
+            colors = colors_Device.View,
         };
 
         renderKernel(dispatchLen, data);
@@ -327,8 +358,7 @@ public class Simulation : IDisposable
     # region Kernels
     public static void PressureKernel(Index1D index, PressureData data)
     {
-        (int offset, ArrayView<float> vx,
-         ArrayView<float> vy, ArrayView<byte> obstacles) = data;
+        (int offset, ArrayView<float> vx, ArrayView<float> vy, ArrayView<byte> obstacles) = data;
 
         const int steps = (Width - 2) / 2;
         int y = 1 + index / steps;
@@ -355,9 +385,14 @@ public class Simulation : IDisposable
 
         float n = oRight + oLeft + oUp + oDown + 0.00001f;
         float d =
-            (vx[vRightInd] * oRight - vx[vLeftInd] * oLeft +
-            vy[vUpInd] * oUp - vy[vDownInd] * oDown) /
-            n * OVERRELAX;
+            (
+                vx[vRightInd] * oRight
+                - vx[vLeftInd] * oLeft
+                + vy[vUpInd] * oUp
+                - vy[vDownInd] * oDown
+            )
+            / n
+            * OVERRELAX;
 
         vx[vRightInd] = (vx[vRightInd] - d) * oRight;
         vx[vLeftInd] = (vx[vLeftInd] + d) * oLeft;
@@ -372,8 +407,12 @@ public class Simulation : IDisposable
 
     public static void AdvectYKernel(Index1D index, AdvectData data)
     {
-        (ArrayView<float> vx, ArrayView<float> vy,
-        ArrayView<float> vyNext, ArrayView<byte> obstacles) = data;
+        (
+            ArrayView<float> vx,
+            ArrayView<float> vy,
+            ArrayView<float> vyNext,
+            ArrayView<byte> obstacles
+        ) = data;
 
         const int steps = Width - 2;
         int y = 2 + index / steps;
@@ -382,9 +421,14 @@ public class Simulation : IDisposable
         if (obstacles[GetIX(x, y)] == 0)
             return;
 
-        float xVel = 0.25f * (
-                vx[GetVXI(x, y - 1)] + vx[GetVXI(x + 1, y - 1)] +
-                vx[GetVXI(x, y)] + vx[GetVXI(x + 1, y)]);
+        float xVel =
+            0.25f
+            * (
+                vx[GetVXI(x, y - 1)]
+                + vx[GetVXI(x + 1, y - 1)]
+                + vx[GetVXI(x, y)]
+                + vx[GetVXI(x + 1, y)]
+            );
 
         float yVel = vy[GetVYI(x, y)];
 
@@ -403,8 +447,12 @@ public class Simulation : IDisposable
 
     private static void AdvectXKernel(Index1D index, AdvectData data)
     {
-        (ArrayView<float> vx, ArrayView<float> vy,
-        ArrayView<float> vxNext, ArrayView<byte> obstacles) = data;
+        (
+            ArrayView<float> vx,
+            ArrayView<float> vy,
+            ArrayView<float> vxNext,
+            ArrayView<byte> obstacles
+        ) = data;
 
         const int steps = Width - 3;
         int y = 1 + index / steps;
@@ -413,9 +461,14 @@ public class Simulation : IDisposable
         if (obstacles[GetIX(x, y)] == 0)
             return;
 
-        float yVel = 0.25f * (
-                vy[GetVYI(x, y + 1)] + vy[GetVYI(x + 1, y + 1)] +
-                vy[GetVYI(x, y)] + vy[GetVYI(x + 1, y)]);
+        float yVel =
+            0.25f
+            * (
+                vy[GetVYI(x, y + 1)]
+                + vy[GetVYI(x + 1, y + 1)]
+                + vy[GetVYI(x, y)]
+                + vy[GetVYI(x + 1, y)]
+            );
 
         float xVel = vx[GetVXI(x, y)];
 
@@ -443,7 +496,6 @@ public class Simulation : IDisposable
     private static void TempBoundXKernel(Index1D index, TempBoundData data)
     {
         (ArrayView<float> temp, ArrayView<byte> obstacles) = data;
-
 
         const int steps = Width - 2;
         int y = index / steps * (Height - 1);
@@ -480,16 +532,24 @@ public class Simulation : IDisposable
 
         float n = obsUp + obsDown + obsLeft + obsRight + 0.00001f;
         float newTemp =
-            (obsLeft * temp[GetIX(x - 1, y)] + obsRight * temp[GetIX(x + 1, y)] +
-            obsUp * temp[GetIX(x, y + 1)] + obsDown * temp[GetIX(x, y - 1)]) / n;
+            (
+                obsLeft * temp[GetIX(x - 1, y)]
+                + obsRight * temp[GetIX(x + 1, y)]
+                + obsUp * temp[GetIX(x, y + 1)]
+                + obsDown * temp[GetIX(x, y - 1)]
+            ) / n;
         temp[GetIX(x, y)] = newTemp;
     }
 
     private static void TempKernel(Index1D index, TempData data)
     {
-        (int offset,
-         ArrayView<float> vx, ArrayView<float> vy,
-         ArrayView<float> temp, ArrayView<byte> obstacles) = data;
+        (
+            int offset,
+            ArrayView<float> vx,
+            ArrayView<float> vy,
+            ArrayView<float> temp,
+            ArrayView<byte> obstacles
+        ) = data;
 
         const int steps = (Width - 2) / 2;
         int y = 1 + index / steps;
@@ -507,20 +567,20 @@ public class Simulation : IDisposable
 
         const float GAMMA = DENSITY * CAPACITY / DT;
         float newTemp =
-            (GAMMA * temp[GetIX(x, y)] +
-             cx * temp[GetIX(x - 1, y)] +
-             dx * temp[GetIX(x + 1, y)] +
-             cy * temp[GetIX(x, y - 1)] +
-             dy * temp[GetIX(x, y + 1)]) /
-            (GAMMA + 4 * CONDUCTIVITY);
+            (
+                GAMMA * temp[GetIX(x, y)]
+                + cx * temp[GetIX(x - 1, y)]
+                + dx * temp[GetIX(x + 1, y)]
+                + cy * temp[GetIX(x, y - 1)]
+                + dy * temp[GetIX(x, y + 1)]
+            ) / (GAMMA + 4 * CONDUCTIVITY);
 
         temp[GetIX(x, y)] = (1 - RELAX) * temp[GetIX(x, y)] + RELAX * newTemp;
     }
 
     private static void ConvectKernel(Index1D index, ConvectData data)
     {
-        (int offset, ArrayView<float> vy,
-        ArrayView<float> temp, ArrayView<byte> obstacles) = data;
+        (int offset, ArrayView<float> vy, ArrayView<float> temp, ArrayView<byte> obstacles) = data;
 
         const int steps = Width - 2;
         int y = 1 + offset + index / steps * 2;
@@ -587,7 +647,36 @@ public class Simulation : IDisposable
         if (obstacles[index] != 0)
         {
             float t = temp[index] / MAX_TEMP;
-            col = new Color(0, t, 0);
+
+            Color a,
+                b;
+            float m;
+            if (t < 0.333f)
+            {
+                a = Color.Black;
+                b = Color.Blue;
+                m = t;
+            }
+            else if (t < 0.666f)
+            {
+                a = Color.Blue;
+                b = Color.Green;
+                m = t - 0.3333f;
+            }
+            else
+            {
+                a = Color.Green;
+                b = Color.Red;
+                m = t - 0.6666f;
+            }
+
+            m = XMath.Clamp(m * 3.0f, 0.0f, 1.0f);
+
+            col = new Color(
+                (byte)(a.R + (b.R - a.R) * m),
+                (byte)(a.G + (b.G - a.G) * m),
+                (byte)(a.B + (b.B - a.B) * m)
+            );
         }
         colors[index] = col;
     }
@@ -613,7 +702,9 @@ public class Simulation : IDisposable
     }
 
     private static int GetIX(int x, int y) => y * Width + x;
+
     private static int GetVXI(int x, int y) => y * WX + x;
+
     private static int GetVYI(int x, int y) => y * WY + x;
 
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;
